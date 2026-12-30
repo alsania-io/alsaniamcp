@@ -96,27 +96,49 @@ export class HTTPGateway {
 
   private authMiddleware() {
     return (req: Request, res: Response, next: any) => {
-      const apiKey = req.headers["x-api-key"] as string;
-
-      if (!apiKey || !this.apiKeys.has(apiKey)) {
-        return res.status(401).json({
-          error: "Invalid or missing API key",
-          message: "Please provide a valid X-API-Key header",
-        });
+      // Public endpoints: health check and the A2A agent card only.
+      if (
+        req.method === "OPTIONS" ||
+        req.path === "/health" ||
+        req.path === "/.well-known/agent-card.json"
+      ) {
+        return next();
       }
 
-      // Update last used timestamp
-      const keyInfo = this.apiKeys.get(apiKey);
-      if (keyInfo) {
-        keyInfo.lastUsed = Date.now();
-        this.apiKeys.set(apiKey, keyInfo);
+      const apiKey = req.headers["x-api-key"] as string | undefined;
+      if (apiKey && this.apiKeys.has(apiKey)) {
+        const keyInfo = this.apiKeys.get(apiKey);
+        if (keyInfo) {
+          keyInfo.lastUsed = Date.now();
+          this.apiKeys.set(apiKey, keyInfo);
+        }
+        return next();
       }
 
-      next();
+      const header = req.headers.authorization;
+      const token = header?.startsWith("Bearer ")
+        ? header.slice("Bearer ".length)
+        : undefined;
+      if (token && this.verifyToken(token)) {
+        return next();
+      }
+
+      // Fail closed: with no API_KEYS configured and no SESSION_SECRET,
+      // nothing authenticates and only /health responds.
+      return res.status(401).json({
+        error: "Unauthorized",
+        message:
+          "Provide a valid X-API-Key header or Authorization: Bearer <token>",
+      });
     };
   }
 
   private setupRoutes() {
+    // Every route below requires authentication (see authMiddleware for
+    // the /health and agent-card exemptions). This covers /message, /mcp,
+    // /proxy/connect, /register and the admin routes.
+    this.app.use(this.authMiddleware());
+
     // Agent card endpoint (public, no auth)
     this.app.get("/.well-known/agent-card.json", (req, res) => {
       const publicUrl =
@@ -209,8 +231,8 @@ export class HTTPGateway {
     // Admin endpoints
     this.app.post("/admin/verify-key", (req, res) => {
       const providedKey = req.body.key || req.headers["x-api-key"];
-      const adminKey = process.env.ADMIN_API_KEY || "alsania-admin";
-      res.json({ valid: providedKey === adminKey });
+      const adminKey = process.env.ADMIN_API_KEY;
+      res.json({ valid: Boolean(adminKey) && providedKey === adminKey });
     });
 
     this.app.get("/admin/logs", (req, res) => {
@@ -1564,14 +1586,18 @@ export class HTTPGateway {
   /** True if the request carries the admin API key (x-api-key or body.key). */
   private isAdmin(req: Request): boolean {
     const provided = (req.headers["x-api-key"] as string) || (req.body && req.body.key);
-    const adminKey = process.env.ADMIN_API_KEY || "alsania-admin";
-    return provided === adminKey;
+    const adminKey = process.env.ADMIN_API_KEY;
+    return Boolean(adminKey) && provided === adminKey;
   }
 
   /** Verify a JWT and return its claims, or null if invalid. */
   private verifyTokenClaims(token: string): jwt.JwtPayload | null {
     try {
-      const decoded = jwt.verify(token, process.env.SESSION_SECRET || "default-secret");
+      const decoded = (() => {
+        const secret = process.env.SESSION_SECRET;
+        if (!secret) throw new Error("SESSION_SECRET not set");
+        return jwt.verify(token, secret);
+      })();
       return typeof decoded === "string" ? null : decoded;
     } catch {
       return null;
@@ -1580,7 +1606,11 @@ export class HTTPGateway {
 
   private verifyToken(token: string): boolean {
     try {
-      jwt.verify(token, process.env.SESSION_SECRET || "default-secret");
+      (() => {
+        const secret = process.env.SESSION_SECRET;
+        if (!secret) throw new Error("SESSION_SECRET not set");
+        return jwt.verify(token, secret);
+      })();
       return true;
     } catch {
       return false;
@@ -1613,7 +1643,7 @@ export class HTTPGateway {
   }
 
   start() {
-    this.app.listen(this.port, "0.0.0.0", () => {
+    this.app.listen(this.port, process.env.HOST || "127.0.0.1", () => {
       console.log(`HTTP Gateway listening on port ${this.port}`);
       console.log(`SSE endpoint: http://localhost:${this.port}/sse`);
       console.log(`MCP endpoint: http://localhost:${this.port}/mcp`);

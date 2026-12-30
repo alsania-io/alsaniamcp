@@ -1,6 +1,6 @@
 {
   "name": "@alsania-io/mcp",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "AlsaniaMCP - Universal MCP proxy server with dynamic tool aggregator, AI communication, and voice activation",
   "keywords": [
     "alsaniamcp",
@@ -68,10 +68,10 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@alsania-io/acl": "file:../../packages/acl",
+    "@alsania-io/acl": "^1.0.0",
     "@alsania-io/gateway": "^1.0.6",
-    "@alsania-io/scribe": "file:../../packages/scribe",
-    "@alsania-io/utils": "file:../../packages/utils",
+    "@alsania-io/scribe": "^0.1.0",
+    "@alsania-io/utils": "^0.1.0",
     "@genkit-ai/mcp": "^1.16.1",
     "@modelcontextprotocol/sdk": "^1.22.0",
     "@noble/hashes": "^2.0.1",
