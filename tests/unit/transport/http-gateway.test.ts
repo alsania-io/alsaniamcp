@@ -1,4 +1,16 @@
-import request from "supertest";
+import supertest from "supertest";
+
+// Gateway routes require auth; attach the test API key to every request.
+const TEST_KEY = "test-key";
+const request = (app: any) => {
+  const r: any = supertest(app);
+  for (const m of ["get", "post", "put", "delete", "patch"]) {
+    const orig = r[m].bind(r);
+    r[m] = (...args: any[]) => orig(...args).set("X-API-Key", TEST_KEY);
+  }
+  return r;
+};
+const fakeA2a: any = { on: () => {}, registerPeer: () => {}, broadcast: () => {} };
 import express from "express";
 import { HTTPGateway } from "../../../src/transport/http-gateway";
 import { AlsaniaMcp } from "../../../src/core/server";
@@ -13,7 +25,7 @@ describe("HTTPGateway - Expanded Unit Tests", () => {
   beforeEach(() => {
     mcpServer = new AlsaniaMcp();
     proxyManager = new MCPProxyManager(mcpServer);
-    gateway = new HTTPGateway(mcpServer, proxyManager, 0);
+    gateway = new HTTPGateway(mcpServer, proxyManager, fakeA2a, 0, [TEST_KEY]);
     app = gateway["app"];
   });
 
