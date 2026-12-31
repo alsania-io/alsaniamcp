@@ -119,7 +119,7 @@ export class HTTPGateway {
       const token = header?.startsWith("Bearer ")
         ? header.slice("Bearer ".length)
         : undefined;
-      if (token && this.verifyToken(token)) {
+      if (token && this.verifyTokenClaims(token)) {
         return next();
       }
 
@@ -1601,19 +1601,6 @@ export class HTTPGateway {
       return typeof decoded === "string" ? null : decoded;
     } catch {
       return null;
-    }
-  }
-
-  private verifyToken(token: string): boolean {
-    try {
-      (() => {
-        const secret = process.env.SESSION_SECRET;
-        if (!secret) throw new Error("SESSION_SECRET not set");
-        return jwt.verify(token, secret);
-      })();
-      return true;
-    } catch {
-      return false;
     }
   }
 
