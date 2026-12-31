@@ -5,7 +5,8 @@ import { AlsaniaMcp } from "../../../src/core/server";
 import { MCPProxyManager } from "../../../src/proxy/mcp-proxy";
 
 const fakeA2a: any = { on: () => {}, registerPeer: () => {}, broadcast: () => {} };
-const ADMIN = process.env.ADMIN_API_KEY || "alsania-admin";
+const ADMIN = "test-admin-key";
+process.env.ADMIN_API_KEY = ADMIN;
 
 describe("ACL admin API", () => {
   let app: express.Application;
@@ -13,7 +14,7 @@ describe("ACL admin API", () => {
   beforeEach(() => {
     const mcpServer = new AlsaniaMcp();
     const proxyManager = new MCPProxyManager(mcpServer);
-    const gateway = new HTTPGateway(mcpServer, proxyManager, fakeA2a, 0);
+    const gateway = new HTTPGateway(mcpServer, proxyManager, fakeA2a, 0, [ADMIN]);
     app = (gateway as any).app;
   });
 

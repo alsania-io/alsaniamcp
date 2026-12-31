@@ -9,7 +9,8 @@ import { PermBits } from "../../../src/auth/acl";
 // Minimal fake A2A so the constructor is satisfied without real sockets.
 const fakeA2a: any = { on: () => {}, registerPeer: () => {}, broadcast: () => {} };
 
-const SECRET = process.env.SESSION_SECRET || "default-secret";
+const SECRET = "test-session-secret";
+process.env.SESSION_SECRET = SECRET;
 const userToken = jwt.sign({ sub: "alice" }, SECRET);
 
 describe("HTTPGateway — ACL enforcement on /gateway/:route", () => {

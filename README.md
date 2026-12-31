@@ -181,7 +181,15 @@ curl -N http://localhost:8050/sse
 
 ### Environment Variables
 - `PORT` - HTTP gateway port (default: 8050)
-- `SESSION_SECRET` - JWT secret for authentication
+- `HOST` - Bind address (default: `127.0.0.1`; set `0.0.0.0` only with auth configured)
+- `API_KEYS` - Comma-separated API keys; clients send `X-API-Key: <key>`
+- `SESSION_SECRET` - Secret verifying `Authorization: Bearer <JWT>` tokens
+
+> **Authentication required:** every gateway route except `/health` and
+> the agent card requires a valid `X-API-Key` (from `API_KEYS`) or a
+> Bearer JWT signed with `SESSION_SECRET`. With neither set, the gateway
+> fails closed. An authenticated client can start commands via
+> `/proxy/connect`, so treat keys/tokens as full-access credentials.
 - `NODE_ENV` - Environment (development/production)
 
 ### Server Configuration Example
