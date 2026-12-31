@@ -119,7 +119,7 @@ export class HTTPGateway {
       const token = header?.startsWith("Bearer ")
         ? header.slice("Bearer ".length)
         : undefined;
-      if (token && this.verifyTokenClaims(token)) {
+      if (token && this.verifyToken(token)) {
         return next();
       }
 
@@ -1590,18 +1590,21 @@ export class HTTPGateway {
     return Boolean(adminKey) && provided === adminKey;
   }
 
-  /** Verify a JWT and return its claims, or null if invalid. */
+  /** Verify a JWT and return its claims, or null if invalid.
+   *  Fails closed when SESSION_SECRET is unset (no default secret). */
   private verifyTokenClaims(token: string): jwt.JwtPayload | null {
+    const secret = process.env.SESSION_SECRET;
+    if (!secret) return null;
     try {
-      const decoded = (() => {
-        const secret = process.env.SESSION_SECRET;
-        if (!secret) throw new Error("SESSION_SECRET not set");
-        return jwt.verify(token, secret);
-      })();
+      const decoded = jwt.verify(token, secret);
       return typeof decoded === "string" ? null : decoded;
     } catch {
       return null;
     }
+  }
+
+  private verifyToken(token: string): boolean {
+    return this.verifyTokenClaims(token) !== null;
   }
 
   private verifyApiKey(apiKey: string): boolean {
